@@ -114,3 +114,41 @@ Every attack from the `Flow.md` file works because the Instructor controller (`i
 Your solution should utilize the `express-mongo-sanitize` package and you are expected to know the difference between `Joi` and `express-mongo-sanitize` and think carefully about which properties should be public and which should be kept private.
 
 </details>
+
+## Solution
+
+### What changed
+
+| Problem | Fix |
+|---|---|
+| Query operators accepted from clients | `express-mongo-sanitize` in `app.js` removes keys that start with `$` or contain `.` |
+| Login accepted objects as credentials | Joi requires `username` and `password` to be strings |
+| Password was part of the database query | Login finds the account by `username`, then compares the password with bcrypt |
+| Plain-text passwords | A `pre('save')` hook in `Instructor.js` stores a bcrypt hash |
+| `/search` used the whole query string as its filter | Only `name` and `department` are accepted, and other parameters are ignored |
+| Secret fields in responses | `password`, `apiKey`, `privateEmail` and `privatePhone` are `select: false` and never returned |
+
+**Public fields:** `name`, `department`, `role`. Login also returns the account's own `id` and `username`.
+
+### Joi and express-mongo-sanitize
+
+`express-mongo-sanitize` removes MongoDB operators from any request, but does not check types or fields. Joi checks that each value has the expected type and that only known fields are used, but knows nothing about MongoDB. Sanitizing turns `{"username": {"$ne": null}}` into `{"username": {}}`, which is still not a string, and Joi then rejects it.
+
+### Attacks after the fix
+
+| Attack in `Flow.md` | Before | After |
+|---|---|---|
+| 1. Login with `$ne` or `$gt` | `200`, logged in | `400` |
+| 2. `?role[$ne]=instructor` | Admin's password and API key | `200`, public fields only |
+| 3. Password `$regex` | `200` or `401` depending on the guess | `400` for every guess |
+| 4. `?$where=...` | JavaScript runs in the database | `$where` removed; `200`, public fields only |
+
+### Running the tests
+
+```bash
+npm test --workspace server
+```
+
+The suite starts its own temporary MongoDB, which is downloaded on the first run.
+
+If the database was seeded before this fix, run `npm run seed:instructors --workspace server` again. The old accounts still hold plain-text passwords and cannot log in.
