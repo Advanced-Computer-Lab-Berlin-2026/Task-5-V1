@@ -4,8 +4,8 @@ import mongoose from 'mongoose';
 import { connectDB } from '../config/db.js';
 import { Instructor } from '../models/Instructor.js';
 
-// Seed data for the Instructor Portal NoSQL injection lab.
-// Passwords are plaintext ON PURPOSE (see Instructor model / Flow.md).
+// Seed data for the Instructor Portal NoSQL injection lab. The passwords below
+// are demo values; the model hashes them before they reach the database.
 const instructors = [
   {
     name: 'Prof. Alice Smith',
@@ -50,7 +50,8 @@ const instructors = [
 async function run() {
   await connectDB();
   await Instructor.deleteMany({});
-  const created = await Instructor.insertMany(instructors);
+  // create(), not insertMany(): only create() runs the hook that hashes passwords
+  const created = await Instructor.create(instructors);
   console.log(`Seeded ${created.length} instructor(s):`);
   for (const i of created) {
     console.log(`  - ${i.username} (${i.role})`);
